@@ -6,6 +6,8 @@
   <title>Músicas | Dalembinha's Site</title>
   <meta name="description" content="313 músicas espalhadas em 43 caminhos de escuta. Adoniran Barbosa 2 músicas Tiro ao Alvaro Trem das Onze Alceu Valença 3 músicas Anunciacao La Belle de Jour Morena Tropicana Arlindo Cruz 4 músicas Ainda É Tempo de Viver Feliz O Meu Lugar O Show Tem Que Continuar — Fundo de Quintal …">
   <link rel="stylesheet" href="/static/css/main.css?v=20260730-title-key-3">
+  <link rel="stylesheet" href="/static/css/music-search.css">
+  <script defer src="/static/js/music-search.js"></script>
 </head>
 <body data-page-type="listing" data-page-slug="musicas">
   <div class="site-bg"></div>
@@ -28,22 +30,34 @@
 page-listing
 ">
   <section class="page-shell">
-    <div class="listing-toolbar">
-      <div class="toolbar-group">
-        <button type="button" class="toolbar-button" data-list-column-count="1">1 col</button>
-        <button type="button" class="toolbar-button" data-list-column-count="2">2 col</button>
-        <button type="button" class="toolbar-button" data-list-column-count="3">3 col</button>
-      </div>
-    </div>
     <header class="hero">
       <p class="eyebrow">Acervo musical</p>
       <h1>Músicas</h1>
       <p class="hero-copy">Uma travessia de canções em ordem serena, para achar cada lembrança pelo nome.</p>
+      <div class="music-list-tools" hidden>
+        <form class="music-search" role="search" aria-label="Acervo musical">
+          <label for="music-query">Buscar música ou artista</label>
+          <div class="music-search-field">
+            <span class="music-search-icon" aria-hidden="true"></span>
+            <input type="search" id="music-query" name="q" placeholder="Ex. Águas de Março"
+                   aria-controls="music-directory" enterkeyhint="search"
+                   autocapitalize="none" autocomplete="off" spellcheck="false">
+            <button type="button" class="music-search-clear" aria-label="Limpar busca" hidden>Limpar</button>
+          </div>
+        </form>
+        <div class="listing-toolbar" role="group" aria-label="Colunas da lista">
+          <div class="toolbar-group">
+            <button type="button" class="toolbar-button" data-list-column-count="1">1 col</button>
+            <button type="button" class="toolbar-button" data-list-column-count="2">2 col</button>
+            <button type="button" class="toolbar-button" data-list-column-count="3">3 col</button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <section class="content-card prose">
-      <p class="meta-note">313 músicas espalhadas em 43 caminhos de escuta.</p>
-<div class="tab-directory-shell" data-default-list-columns="2" style="--list-columns: 2;">
+      <p class="meta-note" id="music-search-status" role="status">313 músicas espalhadas em 43 caminhos de escuta.</p>
+<div class="tab-directory-shell" id="music-directory" data-default-list-columns="2" style="--list-columns: 2;">
 
 <section class="tab-group" id="adoniranbarbosa">
   <div class="tab-group-header">
@@ -309,7 +323,7 @@ page-listing
 <section class="tab-group" id="geraldovandre">
   <div class="tab-group-header">
     <h2>Geraldo Vandre</h2>
-    <span class="count-pill">1 músicas</span>
+    <span class="count-pill">1 música</span>
   </div>
   <ol class="tab-directory" start="109">
     <li value="109"><a href="/musicas/geraldovandre/disparada/">Disparada</a></li>
@@ -647,7 +661,7 @@ page-listing
 <section class="tab-group" id="tabs">
   <div class="tab-group-header">
     <h2></h2>
-    <span class="count-pill">1 músicas</span>
+    <span class="count-pill">1 música</span>
   </div>
   <ol class="tab-directory" start="267">
     <li value="267"><a href="/musicas/tabs/notes/">Para escolher a sugestão, use no TXT:</a></li>

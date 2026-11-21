@@ -1,0 +1,123 @@
+.music-list-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.music-list-tools .listing-toolbar {
+  margin-bottom: 0;
+}
+
+.music-search {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.music-search label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.music-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid #998779;
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+}
+
+.music-search-field:focus-within {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.music-search-icon {
+  position: absolute;
+  left: 1rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.music-search-icon::after {
+  position: absolute;
+  top: 85%;
+  left: 85%;
+  width: 0.45rem;
+  height: 2px;
+  background: var(--muted);
+  transform: rotate(45deg);
+  transform-origin: left;
+  content: "";
+}
+
+.music-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.55rem 0.85rem 0.55rem 2.75rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  appearance: none;
+}
+
+.music-search input::placeholder {
+  color: var(--muted);
+}
+
+.music-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.music-search-clear {
+  align-self: stretch;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-search-clear:hover {
+  text-decoration: underline;
+}
+
+.tab-group[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .music-list-tools .listing-toolbar {
+    display: none;
+  }
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .tab-directory li {
+    position: relative;
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+  }
+
+  .tab-directory a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+}
