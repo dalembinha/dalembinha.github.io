@@ -8,6 +8,7 @@
   let assetMap = new Map();
   let currentPath = "index.html";
   let pendingHash = "";
+  let releasePage = () => {};
 
   function b64ToBytes(value) {
     const raw = atob(value);
@@ -44,6 +45,10 @@
       key,
       b64ToBytes(vault.data)
     );
+    if (vault.version === 2) {
+      const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Response(stream).json();
+    }
     return JSON.parse(new TextDecoder().decode(plain));
   }
 
@@ -70,49 +75,156 @@
     return url;
   }
 
-  function prepareHtml(path) {
+  async function decryptMedia(asset) {
+    const {file, key, iv} = asset.media;
+    if (!/^[a-f0-9]{64}\.bin$/.test(file)) throw new Error("Arquivo de mídia inválido");
+    const base = new URL(root.dataset.vaultUrl, document.baseURI);
+    const response = await fetch(new URL("media/" + file, base), {
+      mode: "same-origin", credentials: "omit", cache: "force-cache"
+    });
+    if (!response.ok) throw new Error("Imagem indisponível");
+    const secret = await crypto.subtle.importKey("raw", b64ToBytes(key), "AES-GCM", false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt(
+      {name: "AES-GCM", iv: b64ToBytes(iv)}, secret, await response.arrayBuffer()
+    );
+    return URL.createObjectURL(new Blob([plain], {type: asset.mime}));
+  }
+
+  function watchMedia(doc, path) {
+    const urls = new Map();
+    const selector = "img[data-vault-src]";
+    function load(value) {
+      const asset = assetMap.get(normalizedPath(value, path));
+      if (!asset) return Promise.reject(new Error("Imagem ausente"));
+      if (!asset.media) return Promise.resolve(blobUrl(asset));
+      const id = asset.media.file;
+      if (!urls.has(id)) {
+        urls.set(id, decryptMedia(asset).catch(error => {
+          urls.delete(id);
+          throw error;
+        }));
+      }
+      return urls.get(id);
+    }
+
+    const visible = new frame.contentWindow.IntersectionObserver(entries => {
+      for (const {isIntersecting, target} of entries) {
+        if (!isIntersecting || !target.isConnected) continue;
+        visible.unobserve(target);
+        load(target.dataset.vaultSrc).then(url => {
+          if (target.isConnected) target.src = url;
+        }).catch(() => { target.alt = "Imagem indisponível"; });
+      }
+    }, {rootMargin: "100px"});
+    function observe(node) {
+      if (node.matches?.(selector)) visible.observe(node);
+      node.querySelectorAll?.(selector).forEach(img => visible.observe(img));
+    }
+    // O financeiroDB recria as listas ao filtrar e ao trocar de versão.
+    const changes = new MutationObserver(records => {
+      for (const record of records) record.addedNodes.forEach(observe);
+    });
+    changes.observe(doc.body, {childList:true, subtree:true});
+    observe(doc);
+
+    doc.addEventListener("click", async event => {
+      const link = event.target.closest("[data-vault-href]");
+      if (!link) return;
+      // A ficha já tem um diálogo próprio para ampliar a foto carregada.
+      if (link.matches(".photo-zoom") && link.querySelector("img")?.src.startsWith("blob:")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const dialog = doc.createElement("dialog");
+      const close = doc.createElement("button");
+      close.textContent = "Fechar";
+      close.onclick = () => dialog.close();
+      const status = doc.createElement("p");
+      status.textContent = "Abrindo imagem…";
+      dialog.append(close, status);
+      doc.body.append(dialog);
+      dialog.addEventListener("close", () => dialog.remove(), {once:true});
+      dialog.showModal();
+      try {
+        const url = await load(link.dataset.vaultHref);
+        if (!dialog.open) return;
+        const image = doc.createElement("img");
+        image.src = url;
+        image.alt = link.textContent.trim() || "Imagem do produto";
+        image.style.cssText = "display:block; max-width:80vw; max-height:75vh; object-fit:contain";
+        const enlarge = doc.createElement("a");
+        enlarge.href = url;
+        enlarge.target = "_blank";
+        enlarge.rel = "noopener";
+        enlarge.append(image);
+        status.replaceWith(enlarge);
+      } catch {
+        status.textContent = "Não foi possível abrir a imagem. Confira a conexão e tente novamente.";
+      }
+    }, true);
+    return () => {
+      visible.disconnect();
+      changes.disconnect();
+      urls.forEach(promise => promise.then(url => URL.revokeObjectURL(url), () => {}));
+      urls.clear();
+    };
+  }
+
+  function prepareHtml(path, search) {
     const page = pageMap.get(path);
     if (!page) throw new Error(`Pagina nao encontrada no vault: ${path}`);
     const doc = new DOMParser().parseFromString(page.html || "", "text/html");
+    doc.documentElement.dataset.vaultAssets = "1";
+    doc.documentElement.dataset.vaultSearch = search;
 
     doc.querySelectorAll("[src]").forEach((element) => {
       const assetPath = normalizedPath(element.getAttribute("src"), path);
       const asset = assetPath ? assetMap.get(assetPath) : null;
-      if (asset) element.setAttribute("src", blobUrl(asset));
+      if (asset?.media) {
+        element.dataset.vaultSrc = element.getAttribute("src");
+        element.removeAttribute("src");
+      } else if (asset) element.setAttribute("src", blobUrl(asset));
     });
 
     doc.querySelectorAll("link[href]").forEach((element) => {
       const assetPath = normalizedPath(element.getAttribute("href"), path);
       const asset = assetPath ? assetMap.get(assetPath) : null;
-      if (asset) element.setAttribute("href", blobUrl(asset));
+      if (asset?.media) element.remove();
+      else if (asset) element.setAttribute("href", blobUrl(asset));
     });
 
     doc.querySelectorAll("a[href]").forEach((anchor) => {
       const href = anchor.getAttribute("href");
       const pagePath = normalizedPath(href, path);
-      if (assetMap.has(pagePath)) {
+      if (assetMap.get(pagePath)?.media) {
+        anchor.dataset.vaultHref = href;
+        anchor.setAttribute("href", "#");
+        return;
+      } else if (assetMap.has(pagePath)) {
         anchor.setAttribute("href", blobUrl(assetMap.get(pagePath)));
         return;
       }
       if (!pagePath || !pageMap.has(pagePath)) return;
       anchor.dataset.financeiroPath = pagePath;
+      anchor.dataset.financeiroSearch = anchor.search;
       anchor.setAttribute("href", href.includes("#") ? href.slice(href.indexOf("#")) : "#");
     });
 
     return "<!doctype html>\n" + doc.documentElement.outerHTML;
   }
 
-  function renderPage(path, hash = "") {
+  function renderPage(path, hash = "", search = "") {
     const wanted = pageMap.has(path) ? path : "index.html";
     currentPath = wanted;
     pendingHash = hash;
-    frame.srcdoc = prepareHtml(wanted);
+    releasePage();
+    frame.srcdoc = prepareHtml(wanted, search);
     frame.scrollIntoView({ block: "nearest" });
   }
 
   frame.addEventListener("load", function () {
     const doc = frame.contentDocument;
-    if (!doc) return;
+    if (!doc || !doc.documentElement.dataset.vaultAssets) return;
+    releasePage = watchMedia(doc, currentPath);
     frame.title = doc.title ? `${doc.title} protegido` : "financeiroDB protegido";
     if (pendingHash) {
       frame.contentWindow.location.hash = pendingHash;
@@ -125,7 +237,7 @@
       const wanted = anchor.dataset.financeiroPath || normalizedPath(href, currentPath);
       if (pageMap.has(wanted)) {
         event.preventDefault();
-        renderPage(wanted, anchor.hash);
+        renderPage(wanted, anchor.hash, anchor.dataset.financeiroSearch ?? anchor.search);
       } else if (href.startsWith("#") && anchor.hash) {
         // No srcdoc, a base de um link como #gas é a página externa do Dalemba.
         // Mude só o fragmento do app, inclusive nos links gerados pelo ranking.
@@ -161,6 +273,10 @@
     status.textContent = "Descriptografando...";
     try {
       const vault = await fetchVault();
+      if (vault.version === 2 && !window.DecompressionStream) {
+        status.textContent = "Atualize o navegador para abrir o arquivo compactado.";
+        return;
+      }
       let payload;
       try {
         payload = await decryptVault(vault, password);
@@ -188,6 +304,7 @@
   });
 
   window.addEventListener("beforeunload", function () {
+    releasePage();
     objectUrls.forEach((url) => URL.revokeObjectURL(url));
     objectUrls.clear();
   });
