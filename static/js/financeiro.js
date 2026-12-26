@@ -7,6 +7,7 @@
   let pageMap = new Map();
   let assetMap = new Map();
   let currentPath = "index.html";
+  let pendingHash = "";
 
   function b64ToBytes(value) {
     const raw = atob(value);
@@ -87,18 +88,24 @@
     });
 
     doc.querySelectorAll("a[href]").forEach((anchor) => {
-      const pagePath = normalizedPath(anchor.getAttribute("href"), path);
+      const href = anchor.getAttribute("href");
+      const pagePath = normalizedPath(href, path);
+      if (assetMap.has(pagePath)) {
+        anchor.setAttribute("href", blobUrl(assetMap.get(pagePath)));
+        return;
+      }
       if (!pagePath || !pageMap.has(pagePath)) return;
       anchor.dataset.financeiroPath = pagePath;
-      anchor.setAttribute("href", "#");
+      anchor.setAttribute("href", href.includes("#") ? href.slice(href.indexOf("#")) : "#");
     });
 
     return "<!doctype html>\n" + doc.documentElement.outerHTML;
   }
 
-  function renderPage(path) {
+  function renderPage(path, hash = "") {
     const wanted = pageMap.has(path) ? path : "index.html";
     currentPath = wanted;
+    pendingHash = hash;
     frame.srcdoc = prepareHtml(wanted);
     frame.scrollIntoView({ block: "nearest" });
   }
@@ -107,13 +114,24 @@
     const doc = frame.contentDocument;
     if (!doc) return;
     frame.title = doc.title ? `${doc.title} protegido` : "financeiroDB protegido";
+    if (pendingHash) {
+      frame.contentWindow.location.hash = pendingHash;
+      pendingHash = "";
+    }
     doc.addEventListener("click", function (event) {
       const anchor = event.target.closest("a[href]");
-      if (!anchor) return;
-      const wanted = anchor.dataset.financeiroPath || normalizedPath(anchor.getAttribute("href"), currentPath);
-      if (!wanted || !pageMap.has(wanted)) return;
-      event.preventDefault();
-      renderPage(wanted);
+      if (!anchor || anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      const wanted = anchor.dataset.financeiroPath || normalizedPath(href, currentPath);
+      if (pageMap.has(wanted)) {
+        event.preventDefault();
+        renderPage(wanted, anchor.hash);
+      } else if (href.startsWith("#") && anchor.hash) {
+        // No srcdoc, a base de um link como #gas é a página externa do Dalemba.
+        // Mude só o fragmento do app, inclusive nos links gerados pelo ranking.
+        event.preventDefault();
+        frame.contentWindow.location.hash = anchor.hash;
+      }
     }, true);
   });
 
@@ -122,7 +140,7 @@
     let lastError = "";
     for (const url of urls) {
       try {
-        const response = await fetch(url, { cache: "no-store", credentials: "omit" });
+        const response = await fetch(url, { cache: "no-store", credentials: "omit", mode: "same-origin" });
         if (!response.ok) {
           lastError = `HTTP ${response.status}`;
           continue;

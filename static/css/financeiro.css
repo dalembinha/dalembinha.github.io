@@ -14,6 +14,10 @@
   gap: 18px;
 }
 
+.financeiro-app [hidden] {
+  display: none;
+}
+
 .financeiro-lock {
   grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
   align-items: center;
